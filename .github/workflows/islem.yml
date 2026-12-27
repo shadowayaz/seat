@@ -1,0 +1,51 @@
+name: APK Derle ve Imzala
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dosyalari Al
+        uses: actions/checkout@v4
+
+      - name: Java Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Apktool Kur ve APK Ac
+        run: |
+          wget https://githubusercontent.com -O apktool
+          wget https://github.com -O apktool.jar
+          chmod +x apktool apktool.jar
+          sudo mv apktool apktool.jar /usr/local/bin/
+          
+          wget "KOPYALADIGINIZ_LINKI_BURAYA_YAPISTIRIN" -O uygulama.apk
+          
+          apktool d uygulama.apk -o acik_klasor
+
+      - name: APK Yeniden Derle
+        run: |
+          apktool b acik_klasor -o imzasiz.apk
+
+      - name: Hizala ve Imzala
+        run: |
+          BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
+          $BUILD_TOOLS/zipalign -p -f -v 4 imzasiz.apk hizali.apk
+          echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > anahtar.jks
+          $BUILD_TOOLS/apksigner sign \
+            --ks anahtar.jks \
+            --ks-key-alias "${{ secrets.ALIAS }}" \
+            --ks-pass pass:"${{ secrets.KEY_STORE_PASSWORD }}" \
+            --key-pass pass:"${{ secrets.KEY_PASSWORD }}" \
+            --out HAZIR_UYGULAMA.apk \
+            hizali.apk
+
+      - name: Sonucu Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Imzali-APK
+          path: HAZIR_UYGULAMA.apk
